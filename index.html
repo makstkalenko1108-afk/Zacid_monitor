@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>SkyRadar — Тактична мапа України</title>
+  <meta name="description" content="Інтерактивна тактична мапа України на GitHub Pages з областями, районами та кольоровими позначками цілей." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="mapCanvas" aria-label="Інтерактивна тактична мапа України"></canvas>
+
+  <header class="top-header">
+    <div class="brand-card">
+      <svg class="radar-badge" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <circle cx="32" cy="32" r="28" fill="#05130a" stroke="#22e639" stroke-width="2.5" />
+        <circle cx="32" cy="32" r="19" stroke="#22e639" stroke-opacity="0.45" stroke-width="1.5" />
+        <circle cx="32" cy="32" r="10" stroke="#22e639" stroke-opacity="0.35" stroke-width="1.2" />
+        <line x1="4" y1="32" x2="60" y2="32" stroke="#22e639" stroke-opacity="0.35" stroke-width="1.2" />
+        <line x1="32" y1="4" x2="32" y2="60" stroke="#22e639" stroke-opacity="0.35" stroke-width="1.2" />
+        <path d="M32 32 L54 14 A28 28 0 0 1 60 32 Z" fill="#22e639" fill-opacity="0.35" />
+        <circle cx="32" cy="32" r="3" fill="#22e639" />
+      </svg>
+      <div>
+        <div class="brand-title">SkyRadar • ABK Monitor</div>
+        <div class="brand-sub">
+          <span class="live-dot"></span>
+          <span>Джерело: <a href="https://t.me/zaxidmonitoring" target="_blank" rel="noopener noreferrer" style="color:#38bdf8;text-decoration:none;font-weight:700;">@zaxidmonitoring</a> • Цілей: <strong id="targetCount">0</strong></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <button class="chip-btn" id="focusAll" type="button">Україна</button>
+      <button class="chip-btn" id="focusWest" type="button">Захід</button>
+      <button class="chip-btn" id="focusKyiv" type="button">Київ</button>
+      <button class="chip-btn" id="simBtn" type="button">Рух</button>
+      <button class="chip-btn" id="shareBtn" type="button">Поділитися</button>
+      <button class="chip-btn" id="clearBtn" type="button">Очистити</button>
+    </div>
+  </header>
+
+  <div class="place-banner" id="placeBanner"></div>
+
+  <div class="zoom-dock" aria-label="Масштаб">
+    <button class="zoom-btn" id="zoomIn" type="button" aria-label="Наблизити">+</button>
+    <div class="zoom-label" id="zoomLabel">1.0x</div>
+    <button class="zoom-btn" id="zoomOut" type="button" aria-label="Віддалити">−</button>
+  </div>
+
+  <div class="tool-dock" aria-label="Додати ціль на мапу">
+    <button class="tool-btn" data-place="uav" type="button" title="БпЛА / Шахед (зелений)">
+      <img src="assets/uav_green.png" alt="БпЛА" />
+    </button>
+    <button class="tool-btn" data-place="reactive" type="button" title="Реактивний БпЛА (помаранчевий)">
+      <img src="assets/reactive_orange.png" alt="Реактивний БпЛА" />
+    </button>
+    <button class="tool-btn" data-place="kh101" type="button" title="Х-101 / Крилата ракета (червона)">
+      <img src="assets/kh101_red.png" alt="Х-101 / КР" />
+    </button>
+    <button class="tool-btn" data-place="kalibr" type="button" title="КР «Калібр» (фіолетова)">
+      <img src="assets/kalibr_purple.png" alt="КР Калібр" />
+    </button>
+    <button class="tool-btn" data-place="unknown" type="button" title="Невстановлений тип (сірий)">
+      <img src="assets/unknown_gray.png" alt="Невідомий тип" />
+    </button>
+  </div>
+
+  <div class="inspector" id="inspector">
+    <img id="inspIcon" src="assets/uav_green.png" alt="" />
+    <div class="inspector-meta">
+      <div class="inspector-title" id="inspTitle">Ціль</div>
+      <div class="inspector-controls">
+        <label for="inspHeading">Курс:</label>
+        <input id="inspHeading" type="range" min="0" max="359" value="270" />
+        <span id="inspDeg">270°</span>
+      </div>
+    </div>
+    <button class="danger-btn" id="inspDelete" type="button">Видалити</button>
+    <button class="close-btn" id="inspClose" type="button" aria-label="Закрити">×</button>
+  </div>
+
+  <footer class="bottom-footer">
+    <div class="disclaimer-box">
+      <p>
+        Увага! Карта неточна й має похибку: вона лише приблизно показує курс цілей.
+        Вона не є офіційним джерелом і не використовується ні ППО, ні Повітряними силами ЗСУ, ні іншими підрозділами Сил оборони.
+      </p>
+    </div>
+    <div class="legend-box" aria-label="Легенда позначок">
+      <div class="legend-item"><img src="assets/uav_green.png" alt="" /><span>— БпЛА (Шахед)</span></div>
+      <div class="legend-item"><img src="assets/kh101_red.png" alt="" /><span>— Х-101 / КР</span></div>
+      <div class="legend-item"><img src="assets/reactive_orange.png" alt="" /><span>— Реактивний БпЛА</span></div>
+      <div class="legend-item"><img src="assets/unknown_gray.png" alt="" /><span>— Невстановлений тип</span></div>
+      <div class="legend-item"><img src="assets/kalibr_purple.png" alt="" /><span>— КР «Калібр»</span></div>
+    </div>
+  </footer>
+
+  <script src="ukraine_geo.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
