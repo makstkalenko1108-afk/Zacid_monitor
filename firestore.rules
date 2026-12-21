@@ -1,0 +1,452 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny catch-all (all removed operator/presence/audit/config collections are denied)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function roleDocPath(uid) {
+      return /databases/$(database)/documents/roles/$(uid);
+    }
+
+    function hasSuperadminClaim() {
+      return isSignedIn() &&
+             ('role' in request.auth.token) &&
+             request.auth.token.role == 'superadmin';
+    }
+
+    function isSuperadmin() {
+      return hasSuperadminClaim() || (
+        isSignedIn() &&
+        exists(roleDocPath(request.auth.uid)) &&
+        get(roleDocPath(request.auth.uid)).data.role == 'superadmin'
+      );
+    }
+
+    function isValidThreatType(typeName) {
+      return typeName is string && typeName in [
+        'BALLISTIC', 'CRUISE_MISSILE', 'AVIATION', 'HELICOPTER',
+        'AIR_ALERT', 'CAB_GLIDE_BOMB', 'UAV', 'REACTIVE_UAV',
+        'RECON_DRONE', 'ALL_CLEAR', 'INFO'
+      ];
+    }
+
+    function isValidAdminTarget(data, targetId) {
+      return data.id is string &&
+             data.id == targetId &&
+             isValidThreatType(data.type) &&
+             data.lat is number &&
+             data.lat >= 43.0 &&
+             data.lat <= 54.0 &&
+             data.lng is number &&
+             data.lng >= 21.0 &&
+             data.lng <= 42.0 &&
+             data.source is string &&
+             data.source == 'admin' &&
+             data.adminId is string &&
+             data.adminId == request.auth.uid &&
+             (!('adminName' in data) || (data.adminName is string && data.adminName.size() <= 60)) &&
+             (!('locationLabel' in data) || (data.locationLabel is string && data.locationLabel.size() <= 80)) &&
+             (!('cityId' in data) || (data.cityId is string && data.cityId.size() <= 64)) &&
+             (!('destinationCityId' in data) || (data.destinationCityId is string && data.destinationCityId.size() <= 64)) &&
+             (!('destinationLabel' in data) || (data.destinationLabel is string && data.destinationLabel.size() <= 80)) &&
+             (!('headingDegrees' in data) || (data.headingDegrees is number && data.headingDegrees >= 0.0 && data.headingDegrees <= 360.0)) &&
+             (!('altitudeMeters' in data) || (data.altitudeMeters is int && data.altitudeMeters >= 0 && data.altitudeMeters <= 30000)) &&
+             (!('speedKmh' in data) || (data.speedKmh is int && data.speedKmh >= 0 && data.speedKmh <= 12000)) &&
+             (!('quantity' in data) || (data.quantity is int && data.quantity >= 1 && data.quantity <= 99)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 240)) &&
+             (!('isDowned' in data) || data.isDowned is bool) &&
+             (!('isFalling' in data) || data.isFalling is bool) &&
+             (!('expiresAtMillis' in data) || (data.expiresAtMillis is int && data.expiresAtMillis >= 0)) &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidChatRoom(roomId) {
+      return roomId in ['general', 'kyiv', 'north', 'south', 'east', 'west'];
+    }
+
+    function isValidUserRadarConfig(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.radarTitle is string &&
+             data.radarTitle.size() >= 1 &&
+             data.radarTitle.size() <= 40 &&
+             data.refreshIntervalSeconds is int &&
+             data.refreshIntervalSeconds >= 0 &&
+             data.refreshIntervalSeconds <= 3600 &&
+             data.targetRetentionMinutes is int &&
+             data.targetRetentionMinutes >= 5 &&
+             data.targetRetentionMinutes <= 180 &&
+             data.vibrateOnWatchlistThreat is bool &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidWatchlistItem(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.kind in ['city', 'oblast'] &&
+             data.refId is string &&
+             data.refId.size() >= 1 &&
+             data.refId.size() <= 64 &&
+             data.refId.matches('^[a-z0-9_\\-]+$') &&
+             data.displayName is string &&
+             data.displayName.size() >= 1 &&
+             data.displayName.size() <= 80 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidChannelItem(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.username is string &&
+             data.username.size() >= 3 &&
+             data.username.size() <= 40 &&
+             data.username.matches('^[a-z0-9_]+$') &&
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 80 &&
+             data.category in ['NATIONAL', 'UAV_MISSILE', 'REGIONAL', 'CUSTOM'] &&
+             data.enabled is bool &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidSavedPlace(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.label is string &&
+             data.label.size() >= 1 &&
+             data.label.size() <= 40 &&
+             data.customRadiusKm is int &&
+             data.customRadiusKm >= 5 &&
+             data.customRadiusKm <= 200 &&
+             (!('cityId' in data) || (data.cityId is string && data.cityId.size() >= 1 && data.cityId.size() <= 64)) &&
+             (!('raionId' in data) || (data.raionId is string && data.raionId.size() >= 1 && data.raionId.size() <= 64)) &&
+             (!('oblastId' in data) || (data.oblastId is string && data.oblastId.size() >= 1 && data.oblastId.size() <= 64)) &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isSenderAllowedToPost(senderId) {
+      let modPath = /databases/$(database)/documents/chat_moderation/$(senderId);
+      return isSuperadmin() ||
+             !exists(modPath) ||
+             (get(modPath).data.banned == false &&
+              get(modPath).data.mutedUntilMillis <= request.time.toMillis());
+    }
+
+    function isValidPublicChatMessage(data, roomId) {
+      return data.senderId is string &&
+             data.senderId.size() >= 4 &&
+             data.senderId.size() <= 64 &&
+             data.senderId.matches('^[a-zA-Z0-9_\\-]+$') &&
+             data.senderName is string &&
+             data.senderName.size() >= 1 &&
+             data.senderName.size() <= 60 &&
+             (data.senderName != 'узшник' || isSuperadmin()) &&
+             (!('senderRole' in data) ||
+               data.senderRole == 'USER' ||
+               (data.senderRole == 'superadmin' && isSuperadmin())) &&
+             data.roomId is string &&
+             data.roomId == roomId &&
+             isValidChatRoom(roomId) &&
+             data.text is string &&
+             data.text.size() >= 1 &&
+             data.text.size() <= 600 &&
+             (!('isDeleted' in data) || data.isDeleted == false) &&
+             !('deletedBy' in data) &&
+             (!('replyToMessageId' in data) || isValidId(data.replyToMessageId)) &&
+             (!('replyToSenderName' in data) || (data.replyToSenderName is string && data.replyToSenderName.size() >= 1 && data.replyToSenderName.size() <= 60)) &&
+             (!('replyToSnippet' in data) || (data.replyToSnippet is string && data.replyToSnippet.size() >= 1 && data.replyToSnippet.size() <= 160)) &&
+             (!('attachedTargetLabel' in data) || (data.attachedTargetLabel is string && data.attachedTargetLabel.size() >= 1 && data.attachedTargetLabel.size() <= 100)) &&
+             (!('attachedThreatType' in data) || isValidThreatType(data.attachedThreatType)) &&
+             (!('attachedLat' in data) || (data.attachedLat is number && data.attachedLat >= 43.0 && data.attachedLat <= 54.0)) &&
+             (!('attachedLon' in data) || (data.attachedLon is number && data.attachedLon >= 21.0 && data.attachedLon <= 42.0)) &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             isSenderAllowedToPost(data.senderId);
+    }
+
+    // Per-user cloud radar configuration (strictly owner-scoped)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'radarTitle', 'refreshIntervalSeconds',
+                         'targetRetentionMinutes', 'vibrateOnWatchlistThreat',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'radarTitle', 'refreshIntervalSeconds',
+                         'targetRetentionMinutes', 'vibrateOnWatchlistThreat',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserRadarConfig(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUserRadarConfig(incoming(), userId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'radarTitle', 'refreshIntervalSeconds',
+                         'targetRetentionMinutes', 'vibrateOnWatchlistThreat',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /watchlist/{watchId} {
+        allow get: if isOwner(userId) && isValidId(watchId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(watchId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'kind', 'refId', 'displayName',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'kind', 'refId', 'displayName',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidWatchlistItem(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(watchId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidWatchlistItem(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'displayName', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(watchId);
+      }
+
+      match /channels/{channelId} {
+        allow get: if isOwner(userId) && isValidId(channelId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(channelId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'username', 'title', 'category',
+                           'enabled', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'username', 'title', 'category',
+                           'enabled', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidChannelItem(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(channelId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().username == existing().username &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidChannelItem(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'category', 'enabled', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(channelId);
+      }
+
+      match /places/{placeId} {
+        allow get: if isOwner(userId) && isValidId(placeId);
+        allow list: if isOwner(userId);
+
+        allow create, update: if isOwner(userId) &&
+                                 isValidId(placeId) &&
+                                 incoming().keys().hasAll(['userId', 'label', 'customRadiusKm', 'updatedAt']) &&
+                                 incoming().keys().hasOnly(['userId', 'label', 'cityId', 'raionId', 'oblastId', 'customRadiusKm', 'updatedAt']) &&
+                                 isValidSavedPlace(incoming(), userId);
+
+        allow delete: if isOwner(userId) && isValidId(placeId);
+      }
+    }
+
+    // Roles: strictly read-own; ONLY manual Firebase Console / Admin SDK can write roles
+    match /roles/{uid} {
+      allow get: if isOwner(uid);
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
+    // Live shared admin targets: readable by ALL viewers, writable ONLY by superadmin
+    match /targets/{targetId} {
+      allow get: if isValidId(targetId);
+      allow list: if request.query.limit != null && request.query.limit <= 200;
+
+      allow create: if isSuperadmin() &&
+                       isValidId(targetId) &&
+                       incoming().keys().hasAll(['id', 'type', 'lat', 'lng', 'source', 'adminId', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly([
+                         'id', 'type', 'lat', 'lng', 'source', 'adminId', 'adminName',
+                         'locationLabel', 'cityId', 'destinationCityId', 'destinationLabel',
+                         'headingDegrees', 'altitudeMeters', 'speedKmh', 'quantity',
+                         'notes', 'isDowned', 'isFalling', 'expiresAtMillis',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidAdminTarget(incoming(), targetId);
+
+      allow update: if isSuperadmin() &&
+                       isValidId(targetId) &&
+                       incoming().id == existing().id &&
+                       incoming().source == existing().source &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().keys().hasAll(['id', 'type', 'lat', 'lng', 'source', 'adminId', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly([
+                         'id', 'type', 'lat', 'lng', 'source', 'adminId', 'adminName',
+                         'locationLabel', 'cityId', 'destinationCityId', 'destinationLabel',
+                         'headingDegrees', 'altitudeMeters', 'speedKmh', 'quantity',
+                         'notes', 'isDowned', 'isFalling', 'expiresAtMillis',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidAdminTarget(incoming(), targetId);
+
+      allow delete: if isSuperadmin() && isValidId(targetId);
+    }
+
+    // Viewer map error reports (triaged ONLY by superadmin)
+    match /map_reports/{reportId} {
+      allow get: if isSignedIn() && (isSuperadmin() || existing().reportedByUid == request.auth.uid);
+      allow list: if isSignedIn() &&
+                     request.query.limit != null &&
+                     request.query.limit <= 60 &&
+                     (isSuperadmin() || resource.data.reportedByUid == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(reportId) &&
+                       incoming().keys().hasAll(['locationLabel', 'comment', 'reportedByUid', 'reportedByName', 'status', 'createdAtMillis', 'createdAt']) &&
+                       incoming().keys().hasOnly(['targetId', 'locationLabel', 'comment', 'reportedByUid', 'reportedByName', 'lat', 'lon', 'status', 'createdAtMillis', 'createdAt']) &&
+                       incoming().reportedByUid == request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       incoming().locationLabel is string &&
+                       incoming().locationLabel.size() <= 80 &&
+                       incoming().comment is string &&
+                       incoming().comment.size() >= 1 &&
+                       incoming().comment.size() <= 240 &&
+                       incoming().createdAtMillis is int &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time;
+
+      allow update: if isSuperadmin() &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'resolvedByUid', 'updatedAt']) &&
+                       incoming().status in ['PENDING', 'RESOLVED', 'DISMISSED'] &&
+                       incoming().resolvedByUid == request.auth.uid &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time;
+      allow delete: if false;
+    }
+
+    // Chat moderation (timed mutes & permanent bans) — managed strictly by superadmin
+    match /chat_moderation/{senderId} {
+      allow get: if isValidId(senderId);
+      allow list: if isSuperadmin() && request.query.limit != null && request.query.limit <= 100;
+
+      allow create, update: if isSuperadmin() &&
+                               isValidId(senderId) &&
+                               incoming().keys().hasAll([
+                                 'senderId', 'senderName', 'banned', 'mutedUntilMillis',
+                                 'reason', 'moderatorUid', 'moderatorName', 'updatedAtMillis', 'updatedAt'
+                               ]) &&
+                               incoming().keys().hasOnly([
+                                 'senderId', 'senderName', 'banned', 'mutedUntilMillis',
+                                 'reason', 'moderatorUid', 'moderatorName', 'updatedAtMillis', 'updatedAt'
+                               ]) &&
+                               incoming().senderId == senderId &&
+                               incoming().senderName is string &&
+                               incoming().senderName.size() <= 60 &&
+                               incoming().banned is bool &&
+                               incoming().mutedUntilMillis is int &&
+                               incoming().reason is string &&
+                               incoming().reason.size() <= 160 &&
+                               incoming().moderatorUid == request.auth.uid &&
+                               incoming().moderatorName is string &&
+                               incoming().moderatorName.size() <= 60 &&
+                               incoming().updatedAtMillis is int &&
+                               incoming().updatedAt is timestamp &&
+                               incoming().updatedAt <= request.time;
+
+      allow delete: if isSuperadmin() && isValidId(senderId);
+    }
+
+    // Community radar chat messages partitioned by room (moderation strictly by superadmin)
+    match /chat_rooms/{roomId} {
+      allow read, write: if false;
+
+      match /messages/{messageId} {
+        allow get: if isValidChatRoom(roomId) && isValidId(messageId);
+        allow list: if isValidChatRoom(roomId) &&
+                       request.query.limit != null &&
+                       request.query.limit <= 100;
+
+        allow create: if isValidChatRoom(roomId) &&
+                         isValidId(messageId) &&
+                         incoming().keys().hasAll(['senderId', 'senderName', 'roomId', 'text', 'createdAt']) &&
+                         incoming().keys().hasOnly([
+                           'senderId', 'senderName', 'senderRole', 'roomId', 'text',
+                           'replyToMessageId', 'replyToSenderName', 'replyToSnippet',
+                           'isDeleted', 'deletedBy',
+                           'attachedTargetLabel', 'attachedThreatType', 'attachedLat', 'attachedLon',
+                           'createdAt'
+                         ]) &&
+                         isValidPublicChatMessage(incoming(), roomId);
+
+        // Soft-delete moderation strictly by superadmin
+        allow update: if isValidChatRoom(roomId) &&
+                         isValidId(messageId) &&
+                         isSuperadmin() &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['isDeleted', 'deletedBy', 'text']) &&
+                         incoming().isDeleted == true &&
+                         incoming().deletedBy is string &&
+                         incoming().deletedBy.size() >= 1 &&
+                         incoming().deletedBy.size() <= 60 &&
+                         incoming().text is string &&
+                         incoming().text.size() >= 1 &&
+                         incoming().text.size() <= 120;
+
+        allow delete: if false;
+      }
+    }
+  }
+}

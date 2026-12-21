@@ -1,0 +1,175 @@
+{
+  "entities": {
+    "UserRadarConfig": {
+      "title": "UserRadarConfig",
+      "description": "User-owned cloud radar settings and branding configuration",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "radarTitle": { "type": "string" },
+        "refreshIntervalSeconds": { "type": "integer" },
+        "targetRetentionMinutes": { "type": "integer" },
+        "vibrateOnWatchlistThreat": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "radarTitle", "refreshIntervalSeconds",
+        "targetRetentionMinutes", "vibrateOnWatchlistThreat", "createdAt", "updatedAt"
+      ]
+    },
+    "WatchlistCloudItem": {
+      "title": "WatchlistCloudItem",
+      "description": "User watchlist city or oblast monitored for priority alerts",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "kind": { "type": "string", "enum": ["city", "oblast"] },
+        "refId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "kind", "refId", "displayName", "createdAt", "updatedAt"]
+    },
+    "CloudChannelItem": {
+      "title": "CloudChannelItem",
+      "description": "User custom Telegram monitoring channel synced to the cloud",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "username": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string", "enum": ["NATIONAL", "UAV_MISSILE", "REGIONAL", "CUSTOM"] },
+        "enabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "username", "title", "category", "enabled", "createdAt", "updatedAt"]
+    },
+    "SavedPlaceCloud": {
+      "title": "SavedPlaceCloud",
+      "description": "Saved user places (Home, Work, Family) with custom alert radii",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "label": { "type": "string" },
+        "cityId": { "type": "string" },
+        "raionId": { "type": "string" },
+        "oblastId": { "type": "string" },
+        "customRadiusKm": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "label", "customRadiusKm", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Community radar chat message with optional reply quote, role badge, soft-delete flag, and map coordinate",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "senderRole": { "type": "string", "enum": ["USER", "superadmin"] },
+        "roomId": { "type": "string", "enum": ["general", "kyiv", "north", "south", "east", "west"] },
+        "text": { "type": "string" },
+        "replyToMessageId": { "type": "string" },
+        "replyToSenderName": { "type": "string" },
+        "replyToSnippet": { "type": "string" },
+        "isDeleted": { "type": "boolean" },
+        "deletedBy": { "type": "string" },
+        "attachedTargetLabel": { "type": "string" },
+        "attachedThreatType": { "type": "string", "enum": ["BALLISTIC", "CRUISE_MISSILE", "AVIATION", "HELICOPTER", "AIR_ALERT", "CAB_GLIDE_BOMB", "UAV", "REACTIVE_UAV", "RECON_DRONE", "ALL_CLEAR", "INFO"] },
+        "attachedLat": { "type": "number" },
+        "attachedLon": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "senderName", "roomId", "text", "createdAt"]
+    },
+    "ChatModerationStatus": {
+      "title": "ChatModerationStatus",
+      "description": "Timed mute or permanent ban for a community chat senderId managed strictly by superadmin",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "banned": { "type": "boolean" },
+        "mutedUntilMillis": { "type": "integer" },
+        "reason": { "type": "string" },
+        "moderatorUid": { "type": "string" },
+        "moderatorName": { "type": "string" },
+        "updatedAtMillis": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "senderName", "banned", "mutedUntilMillis", "reason", "moderatorUid", "moderatorName", "updatedAtMillis", "updatedAt"]
+    },
+    "UserRole": {
+      "title": "UserRole",
+      "description": "Server-managed role document (written strictly via Firebase Console or Admin SDK). Only 'superadmin' grants elevated rights.",
+      "type": "object",
+      "properties": {
+        "role": { "type": "string", "enum": ["superadmin"] }
+      },
+      "required": ["role"]
+    },
+    "AdminTarget": {
+      "title": "AdminTarget",
+      "description": "Superadmin-placed radar target synced live to all viewers (source = 'admin')",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "type": { "type": "string", "enum": ["BALLISTIC", "CRUISE_MISSILE", "AVIATION", "HELICOPTER", "CAB_GLIDE_BOMB", "UAV", "REACTIVE_UAV", "RECON_DRONE", "AIR_ALERT", "ALL_CLEAR", "INFO"] },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "source": { "type": "string", "enum": ["admin"] },
+        "adminId": { "type": "string" },
+        "adminName": { "type": "string" },
+        "locationLabel": { "type": "string" },
+        "cityId": { "type": "string" },
+        "destinationCityId": { "type": "string" },
+        "destinationLabel": { "type": "string" },
+        "headingDegrees": { "type": "number" },
+        "altitudeMeters": { "type": "integer" },
+        "speedKmh": { "type": "integer" },
+        "quantity": { "type": "integer" },
+        "notes": { "type": "string" },
+        "isDowned": { "type": "boolean" },
+        "isFalling": { "type": "boolean" },
+        "expiresAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "type", "lat", "lng", "source", "adminId", "createdAt", "updatedAt"]
+    },
+    "MapErrorReport": {
+      "title": "MapErrorReport",
+      "description": "User-submitted map inaccuracy report for superadmin triage",
+      "type": "object",
+      "properties": {
+        "targetId": { "type": "string" },
+        "locationLabel": { "type": "string" },
+        "comment": { "type": "string" },
+        "reportedByUid": { "type": "string" },
+        "reportedByName": { "type": "string" },
+        "lat": { "type": "number" },
+        "lon": { "type": "number" },
+        "status": { "type": "string", "enum": ["PENDING", "RESOLVED", "DISMISSED"] },
+        "resolvedByUid": { "type": "string" },
+        "createdAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["locationLabel", "comment", "reportedByUid", "reportedByName", "status", "createdAtMillis", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserRadarConfig" }, "description": "Per-user cloud radar configuration" },
+    "/users/{userId}/watchlist/{watchId}": { "schema": { "$ref": "#/entities/WatchlistCloudItem" }, "description": "Per-user monitored cities and oblasts" },
+    "/users/{userId}/channels/{channelId}": { "schema": { "$ref": "#/entities/CloudChannelItem" }, "description": "Per-user custom Telegram channels" },
+    "/users/{userId}/places/{placeId}": { "schema": { "$ref": "#/entities/SavedPlaceCloud" }, "description": "Per-user saved places and alert radii" },
+    "/chat_rooms/{roomId}/messages/{messageId}": { "schema": { "$ref": "#/entities/ChatMessage" }, "description": "Community monitoring chat messages" },
+    "/chat_moderation/{senderId}": { "schema": { "$ref": "#/entities/ChatModerationStatus" }, "description": "Active mutes and bans managed by superadmin" },
+    "/roles/{uid}": { "schema": { "$ref": "#/entities/UserRole" }, "description": "Server-managed superadmin role registry (console/Admin SDK write only)" },
+    "/targets/{targetId}": { "schema": { "$ref": "#/entities/AdminTarget" }, "description": "Publicly readable superadmin targets synced live to all viewers" },
+    "/map_reports/{reportId}": { "schema": { "$ref": "#/entities/MapErrorReport" }, "description": "Community map error reports for superadmin review" }
+  }
+}

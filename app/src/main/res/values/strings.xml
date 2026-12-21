@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">ABK_MONITOR</string>
+    <string name="nav_radar">Радар</string>
+    <string name="nav_feed">Стрічка</string>
+    <string name="nav_chat">Чат</string>
+    <string name="nav_channels">Канали</string>
+    <string name="nav_regions">Регіони</string>
+    <string name="nav_admin">Адмін</string>
+    <string name="nav_settings">Опції</string>
+    <string name="action_refresh">Оновити дані радара</string>
+    <string name="action_center_map">Центрувати карту</string>
+    <string name="action_zoom_in">Наблизити карту</string>
+    <string name="action_zoom_out">Віддалити карту</string>
+    <string name="action_layers">Налаштування шарів карти</string>
+    <string name="action_add_channel">Додати Telegram-канал</string>
+    <string name="action_close">Закрити</string>
+    <string name="action_locate_on_map">Показати на радарі</string>
+    <string name="abk_chat_project_id" translatable="false">gen-lang-client-0059933029</string>
+</resources>

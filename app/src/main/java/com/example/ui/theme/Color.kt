@@ -1,0 +1,138 @@
+package com.example.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+// Midnight Glass — Next-Gen Tactical Radar Dark Palette
+val RadarDeepBg = Color(0xFF06090F)
+val RadarSurface = Color(0xFF0D131F)
+val RadarSurfaceElevated = Color(0xFF131C2E)
+val RadarSurfaceHighlight = Color(0xFF1B2740)
+val RadarBorderSubtle = Color(0xFF213049)
+val RadarBorderBright = Color(0xFF354B70)
+
+// Crisp Luminous Accents
+val RadarAmber = Color(0xFFFBBF24)
+val RadarAmberDim = Color(0xFF3B2806)
+val RadarCyan = Color(0xFF38BDF8)
+val RadarCyanDim = Color(0xFF083959)
+val RadarTeal = Color(0xFF34D399)
+val RadarGreen = Color(0xFF10B981)
+val RadarGreenDim = Color(0xFF063226)
+
+// High-Contrast Threat Classification Colors
+val ThreatBallisticRed = Color(0xFFFB3B5E)
+val ThreatMissileOrange = Color(0xFFFF7043)
+val ThreatUavAmber = Color(0xFFFBBF24)
+val ThreatAlertYellow = Color(0xFFFDE047)
+val ThreatCabBlue = Color(0xFF38BDF8)
+val ThreatAviationPurple = Color(0xFFA78BFA)
+val ThreatReconTeal = Color(0xFF2DD4BF)
+
+// Custom Tactical Map Icon Palette (User-Specified)
+val ThreatUavGreen = Color(0xFF22E639)
+val ThreatReactiveOrange = Color(0xFFFF8000)
+val ThreatKh101Red = Color(0xFFFF1E1E)
+val ThreatKalibrPurple = Color(0xFFD946EF)
+val ThreatUnknownGray = Color(0xFF9CA3AF)
+
+// High-Contrast Black & White Tactical Map Tokens
+val TacticalBlackBg = Color(0xFF000000)
+val TacticalCharcoalLand = Color(0xFF0A0B0E)
+val TacticalBorderWhite = Color(0xFFFFFFFF)
+val TacticalRaionWhite = Color(0xFFD4D8E0)
+val TacticalOblastStarGold = Color(0xFFFACC15)
+val DisclaimerAmberAccent = Color(0xFFF59E0B)
+val LegendPurpleAccent = Color(0xFF8B5CF6)
+
+// Cartographic Map Layer Colors (Midnight Obsidian Cartography)
+val MapWaterFill = Color(0xFF070B12)
+val MapWaterDeep = Color(0xFF04060A)
+val MapReservoirFill = Color(0xCC0E1829)
+val MapReservoirStroke = Color(0x66314A70)
+val MapNeighborLand = Color(0xFF0D121B)
+val MapLandBase = Color(0xFF161E2B)
+val MapLandAlertFill = Color(0xD959151E)
+val MapLandWarningFill = Color(0xCF9E7B1C)
+val MapLandWatchFill = Color(0x2E38BDF8)
+val MapOblastStroke = Color(0xE06E81A0)
+val MapRaionStroke = Color(0xB83C4B63)
+val MapRaionAlertBorder = Color(0xFFFB5878)
+val MapRaionWarningBorder = Color(0xFFE9B930)
+val MapNationalBorderStroke = Color(0xFFCBD5E1)
+val MapCityBorderStroke = Color(0xFF7A8BA6)
+val MapCityFill = Color(0x1C8DA2C0)
+val MapGridStroke = Color(0x145E78A3)
+val MapNeighborBorderStroke = Color(0x7A243147)
+
+// Tactical Inspector & Glass Tokens
+val TacticalPanelBg = Color(0xEA0C121E)
+val TacticalPanelBorderRed = Color(0xFFFB3B5E)
+val TacticalBadgeBg = Color(0xFF2B0C14)
+val TacticalCoordBg = Color(0xDD0B121D)
+val TacticalCoordBorder = Color(0xFF10B981)
+
+// Typography Contrast Hierarchy
+val TextPrimary = Color(0xFFF8FAFC)
+val TextSecondary = Color(0xFFAFC0D8)
+val TextMuted = Color(0xFF6B7F9E)
+
+// Daylight Ceramic Map Palette
+val LightMapWaterFill = Color(0xFFAAD3DF)
+val LightMapWaterDeep = Color(0xFF92C1D2)
+val LightMapReservoirFill = Color(0xAA93C6D8)
+val LightMapReservoirStroke = Color(0xAA568EA6)
+val LightMapNeighborLand = Color(0xFFE5E0D6)
+val LightMapLandBase = Color(0xFFF2EFE9)
+val LightMapAlertFill = Color(0x5CE11D48)
+val LightMapWarningFill = Color(0x52EA8A00)
+val LightMapWatchFill = Color(0x280284C7)
+val LightMapOblastStroke = Color(0xE0334155)
+val LightMapRaionStroke = Color(0x9E475569)
+val LightMapNationalBorderStroke = Color(0xFF0F172A)
+val LightMapGridStroke = Color(0x22475569)
+val LightMapNeighborBorderStroke = Color(0x9E94A3B8)
+val LightMapTextMuted = Color(0xFF334155)
+
+// Virazh-Planshet PVO Tactical Plotting Board Palette
+val VirazhBg = Color(0xFF050908)
+val VirazhWater = Color(0xFF061012)
+val VirazhLand = Color(0xFF0A1410)
+val VirazhNeighborLand = Color(0xFF080E0C)
+val VirazhGridStroke = Color(0x2022C55E)
+val VirazhBorderNational = Color(0xD934D399)
+val VirazhBorderOblast = Color(0xA62DD4BF)
+val VirazhBorderRaion = Color(0x6E1B5E46)
+val VirazhRingStroke = Color(0x3822C55E)
+val VirazhAlertFill = Color(0x96881337)
+val VirazhWarningFill = Color(0x82B45309)
+val VirazhWatchFill = Color(0x360EA5E9)
+val VirazhFormulaBg = Color(0xE807120E)
+
+// App Shell — Midnight Glass & Daylight Ceramic
+val DarkAppBg = Color(0xFF06090F)
+val DarkAppSurface = Color(0xFF0D131F)
+val DarkAppSurfaceElevated = Color(0xFF141E30)
+val DarkAppBorder = Color(0xFF22314A)
+val DarkAppGlass = Color(0xDC0C121E)
+
+val LightAppBg = Color(0xFFF3F6FB)
+val LightAppSurface = Color(0xFFFFFFFF)
+val LightAppSurfaceElevated = Color(0xFFE9EEF7)
+val LightAppBorder = Color(0xFFD2DCEB)
+val LightAppGlass = Color(0xECFFFFFF)
+val LightTextPrimary = Color(0xFF0B1220)
+val LightTextSecondary = Color(0xFF42526B)
+val LightTextMuted = Color(0xFF6B7C96)
+val LightAccentBlue = Color(0xFF0284C7)
+val LightAccentBlueContainer = Color(0xFFE0F2FE)
+val LightAccentTeal = Color(0xFF0D9488)
+val LightThreatRed = Color(0xFFE11D48)
+
+// Colorblind-safe (Okabe-Ito inspired) high-contrast threat palette
+val CbBallistic = Color(0xFFD55E00)
+val CbCruiseMissile = Color(0xFFCC79A7)
+val CbAviation = Color(0xFF56B4E9)
+val CbCab = Color(0xFF0072B2)
+val CbUav = Color(0xFFE69F00)
+val CbRecon = Color(0xFF009E73)
+val CbUnknown = Color(0xFF94A3B8)

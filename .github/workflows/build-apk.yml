@@ -1,0 +1,184 @@
+name: Build ABK_MONITOR APK
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Set up Android SDK & install API 36 / 36.1
+        shell: bash
+        run: |
+          set +o pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/android-sdk}}"
+          mkdir -p "$SDK_ROOT" 2>/dev/null || true
+          if command -v sudo >/dev/null 2>&1 && [ -d "$SDK_ROOT" ]; then
+            sudo chown -R "$(id -u):$(id -g)" "$SDK_ROOT" || SDK_ROOT="$HOME/android-sdk"
+          elif [ ! -w "$SDK_ROOT" ]; then
+            SDK_ROOT="$HOME/android-sdk"
+          fi
+          mkdir -p "$SDK_ROOT"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "Downloading Android cmdline-tools..."
+            curl -fsSL "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o /tmp/cmdline-tools.zip
+            mkdir -p "$SDK_ROOT/cmdline-tools/tmp"
+            unzip -q /tmp/cmdline-tools.zip -d "$SDK_ROOT/cmdline-tools/tmp"
+            rm -rf "$SDK_ROOT/cmdline-tools/latest"
+            mv "$SDK_ROOT/cmdline-tools/tmp/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
+            rm -rf "$SDK_ROOT/cmdline-tools/tmp" /tmp/cmdline-tools.zip
+            SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          if [ ! -x "$SDKMANAGER" ]; then
+            chmod +x "$SDKMANAGER"
+          fi
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "cmdline-tools;latest"
+          NEW_SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$NEW_SDKMANAGER" ]; then
+            SDKMANAGER="$NEW_SDKMANAGER"
+          fi
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "platform-tools" "platforms;android-36" "platforms;android-36.1" "build-tools;36.0.0"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+
+      - name: Restore debug keystore
+        run: |
+          if [ -f debug.keystore.base64 ]; then
+            tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore || true
+            echo "Restored debug.keystore from debug.keystore.base64"
+          fi
+          if [ ! -s debug.keystore ] || ! keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey >/dev/null 2>&1; then
+            echo "Warning: generating fallback debug.keystore (signature will differ from previous installs)"
+            rm -f debug.keystore
+            keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E "SHA1:" || true
+
+      - name: Restore google-services.json from Secret
+        id: firebase_cfg
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          SRC="missing"
+          if [ -f app/google-services.json ]; then
+            SRC="repo"
+          elif [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            if printf '%s' "$GOOGLE_SERVICES_JSON" | grep -q '{'; then
+              printf '%s\n' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            else
+              printf '%s' "$GOOGLE_SERVICES_JSON" | tr -d '\r\n ' | base64 -d > app/google-services.json || rm -f app/google-services.json
+            fi
+            [ -f app/google-services.json ] && SRC="secret"
+          fi
+          if [ -f app/google-services.json ]; then
+            if python3 - <<'PY'
+          import json, os, sys
+          p = "app/google-services.json"
+          exp = "com.aistudio.skyradar.vktmzn"
+          try:
+              with open(p, encoding="utf-8-sig") as f:
+                  d = json.load(f)
+          except Exception as e:
+              print(f"::warning::Invalid google-services.json ({e}); removing so APK build succeeds")
+              os.remove(p)
+              sys.exit(1)
+          proj = d.get("project_info", {}).get("project_id", "")
+          clients = d.get("client", [])
+          match = next((c for c in clients if c.get("client_info", {}).get("android_client_info", {}).get("package_name") == exp), None)
+          if not match or not proj:
+              pkgs = [c.get("client_info", {}).get("android_client_info", {}).get("package_name") for c in clients]
+              print(f"::warning::{p} packages {pkgs} != {exp} or missing project_id; removing so APK build succeeds")
+              os.remove(p)
+              sys.exit(1)
+          app_id = match.get("client_info", {}).get("mobilesdk_app_id", "")
+          has_key = any(k.get("current_key") for k in match.get("api_key", []))
+          has_web_oauth = any(o.get("client_type") == 3 for o in match.get("oauth_client", []))
+          certs = [o.get("android_info", {}).get("certificate_hash", "") for o in match.get("oauth_client", []) if o.get("client_type") == 1]
+          print(f"Verified {p} | project_id={proj} | package={exp} | app_id={'ok' if app_id else 'MISSING'} | api_key={'ok' if has_key else 'MISSING'} | web_oauth={'ok' if has_web_oauth else 'MISSING'} | sha1_hashes={certs}")
+          if not app_id or not has_key:
+              print(f"::warning::{p} missing mobilesdk_app_id or api_key; removing so APK build succeeds")
+              os.remove(p)
+              sys.exit(1)
+          PY
+            then
+              echo "FIREBASE_STATUS=ENABLED (source: $SRC)" >> "$GITHUB_ENV"
+              echo "firebase_status=enabled" >> "$GITHUB_OUTPUT"
+            else
+              echo "FIREBASE_STATUS=DISABLED (invalid google-services.json)" >> "$GITHUB_ENV"
+              echo "firebase_status=disabled" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "::warning::app/google-services.json is missing! Add GOOGLE_SERVICES_JSON secret in GitHub repo Settings -> Secrets and variables -> Actions, otherwise the APK will show 'Firebase не налаштовано'."
+            echo "FIREBASE_STATUS=DISABLED (missing GOOGLE_SERVICES_JSON secret)" >> "$GITHUB_ENV"
+            echo "firebase_status=disabled" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+
+      - name: Build Debug APK
+        run: |
+          set +e
+          rm -f local.properties
+          GRADLE_ARGS=(assembleDebug --no-daemon --no-configuration-cache --console=plain --stacktrace --max-workers=1 --no-parallel "-Dorg.gradle.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8")
+          if [ -f ./gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
+            sed -i 's/\r$//' ./gradlew || true
+            chmod +x ./gradlew
+            ./gradlew "${GRADLE_ARGS[@]}" 2>&1 | tee /tmp/gradle-build.log
+            STATUS=${PIPESTATUS[0]}
+          else
+            gradle "${GRADLE_ARGS[@]}" 2>&1 | tee /tmp/gradle-build.log
+            STATUS=${PIPESTATUS[0]}
+          fi
+          set -e
+          if [ "$STATUS" -ne 0 ]; then
+            echo "=== GRADLE FAILURE SUMMARY ==="
+            grep -E "FAILURE:|What went wrong:|Execution failed|^(e: )|Error:|Exception:" /tmp/gradle-build.log | head -n 40 || true
+            echo "=== LAST 100 LINES OF BUILD LOG ==="
+            tail -n 100 /tmp/gradle-build.log || true
+            echo "::error::Gradle assembleDebug failed with exit code $STATUS"
+            exit "$STATUS"
+          fi
+          cp app/build/outputs/apk/debug/app-debug.apk ABK_MONITOR-debug.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ABK_MONITOR-APK
+          path: ABK_MONITOR-debug.apk
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Publish Direct Download APK Release
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view latest-apk >/dev/null 2>&1; then
+            gh release upload latest-apk ABK_MONITOR-debug.apk --clobber
+            gh release edit latest-apk --notes "Direct APK download (ABK_MONITOR-debug.apk) built from commit ${GITHUB_SHA::7}. Firebase: ${FIREBASE_STATUS:-unknown}." || true
+          else
+            gh release create latest-apk ABK_MONITOR-debug.apk --title "ABK_MONITOR Latest Debug APK" --notes "Direct APK download (ABK_MONITOR-debug.apk) built from commit ${GITHUB_SHA::7}. Firebase: ${FIREBASE_STATUS:-unknown}."
+          fi
